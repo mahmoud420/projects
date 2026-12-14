@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>R-01-2026-STR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --concrete: #e6e4df;
+    --paper: #f6f5f2;
+    --ink: #1f2328;
+    --muted: #6b6f76;
+    --rule: #b9b6ae;
+    --safety: #f2c200;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(120% 90% at 50% 35%, #f1f0ec 0%, var(--concrete) 60%, #d6d3cc 100%);
+    color: var(--ink);
+    font: 15px/1.5 "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; touch-action: none; outline: none; }
+
+  /* Title block: echoes the sheet the QR code was printed on */
+  .titleblock {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 92px));
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    box-shadow: 4px 4px 0 rgba(31, 35, 40, .18);
+    transition: transform .25s ease;
+  }
+  .titleblock.hidden { transform: translateY(calc(100% + 30px)); }
+  .tb-name {
+    display: flex; align-items: stretch;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .tb-name h1 {
+    flex: 1; margin: 0; padding: 10px 12px 8px;
+    font: 600 26px/1.05 "Barlow Condensed", "Arial Narrow", sans-serif;
+    letter-spacing: .005em;
+    overflow-wrap: anywhere;
+  }
+  .tb-stamp {
+    width: 12px; background: var(--safety);
+    border-left: 1.5px solid var(--ink);
+  }
+  .tb-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .tb-cell {
+    padding: 6px 12px 7px;
+    border-bottom: 1px solid var(--rule);
+    min-width: 0;
+  }
+  .tb-cell:nth-child(odd) { border-right: 1px solid var(--rule); }
+  .tb-cell.wide { grid-column: 1 / -1; border-right: 0; }
+  .tb-cell span { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.2; }
+  .tb-cell b { display: block; font-weight: 500; font-size: 14.5px; overflow-wrap: anywhere; }
+  .titleblock.compact .tb-grid { display: none; }
+  .tb-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 6px 12px 7px; color: var(--muted); font-size: 12px;
+  }
+
+  /* Tool strip */
+  .tools {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px; align-items: center;
+  }
+  .tools button {
+    width: 46px; height: 46px;
+    display: grid; place-items: center;
+    background: var(--paper); color: var(--ink);
+    border: 1.5px solid var(--ink); border-radius: 0;
+    cursor: pointer; padding: 0;
+  }
+  .tools button[aria-pressed="true"] { background: var(--ink); color: var(--safety); }
+  .tools button:focus-visible, .cut input:focus-visible { outline: 3px solid var(--safety); outline-offset: 2px; }
+  .tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .cut {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    top: max(16px, env(safe-area-inset-top));
+    width: 56px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    color: var(--ink); font-size: 12px; line-height: 1.15; text-align: center;
+  }
+  .cut input {
+    writing-mode: vertical-lr; direction: rtl;
+    width: 30px; height: min(260px, 34vh);
+    accent-color: var(--ink);
+  }
+
+  /* Loading */
+  #status {
+    position: fixed; left: 50%; top: 42%;
+    transform: translate(-50%, -50%);
+    width: min(300px, 80vw);
+    text-align: center; color: var(--muted);
+  }
+  #status .bar { height: 4px; background: rgba(31,35,40,.12); margin-top: 10px; overflow: hidden; }
+  #status .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+  #status.error { color: var(--ink); }
+  #status.error .bar { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .titleblock, #status .bar i { transition: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view" aria-label="3D model of the structure"></div>
+
+<div id="status" role="status"><div id="status-text">Loading the 3D model</div><div class="bar"><i></i></div></div>
+
+<section class="titleblock" id="titleblock" aria-label="Project information">
+  <div class="tb-name"><h1 id="tb-title"></h1><div class="tb-stamp" aria-hidden="true"></div></div>
+  <div class="tb-grid" id="tb-grid"></div>
+  <div class="tb-foot"><span id="tb-org"></span><span id="tb-date"></span></div>
+</section>
+
+<div class="cut" id="cut" hidden>
+  <input type="range" id="cut-range" min="0" max="1000" value="1000" aria-label="Cut the model at a level">
+  <label for="cut-range">Level cut</label>
+</div>
+
+<nav class="tools" aria-label="View tools">
+  <button id="b-info" aria-pressed="false" title="Project details" aria-label="Show project details">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14"/><path d="M3.5 10h17M12 10v9"/></svg>
+  </button>
+  <button id="b-edges" aria-pressed="true" title="Edges" aria-label="Show edges">
+    <svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>
+  </button>
+  <button id="b-rotate" aria-pressed="false" title="Turn slowly" aria-label="Turn the model slowly">
+    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>
+  </button>
+  <button id="b-reset" title="Reset view" aria-label="Reset the view">
+    <svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3.5"/></svg>
+  </button>
+</nav>
+
+<script>window.PROJECT = {"name":"R-01-2026-STR","model":"model.fbx?v=202612141432","organization":"","updated":"14 Dec 2026","fields":[{"label":"Issue date","value":"12-12-2026"}]};</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+const P = window.PROJECT;
+const $ = id => document.getElementById(id);
+
+// ---- Title block
+document.title = P.name || document.title;
+$('tb-title').textContent = P.name || 'Project';
+const grid = $('tb-grid');
+const cells = (P.fields || []).filter(f => f.value && String(f.value).trim());
+const pairs = cells.filter(f => !f.wide);
+if (pairs.length % 2 === 1) pairs[pairs.length - 1].wide = true;
+cells.sort((x, y) => (x.wide ? 1 : 0) - (y.wide ? 1 : 0));
+cells.forEach(f => {
+  const c = document.createElement('div');
+  c.className = 'tb-cell' + (f.wide ? ' wide' : '');
+  const s = document.createElement('span'); s.textContent = f.label;
+  const b = document.createElement('b'); b.textContent = f.value;
+  c.append(s, b); grid.append(c);
+});
+$('tb-org').textContent = P.organization || '';
+const narrow = matchMedia('(max-width: 600px)').matches;
+if (narrow) $('titleblock').classList.add('compact');
+$('tb-date').textContent = P.updated ? 'Updated ' + P.updated : '';
+
+// ---- Scene
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 0);
+view.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 1e6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotateSpeed = 0.8;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b2a6, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+scene.add(fill);
+
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+let model = null, edges = [], home = null, box = null;
+
+function status(text, pct, isError) {
+  const el = $('status');
+  if (text === null) { el.hidden = true; return; }
+  el.hidden = false;
+  el.classList.toggle('error', !!isError);
+  $('status-text').textContent = text;
+  if (pct != null) el.querySelector('i').style.width = Math.round(pct * 100) + '%';
+}
+
+new FBXLoader().load(P.model, obj => {
+  model = obj;
+  let verts = 0;
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    verts += o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => {
+      m.side = THREE.DoubleSide;
+      if (m.transparent && m.opacity < 0.05) m.opacity = 0.35;
+      m.clippingPlanes = [clip];
+      m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
+    });
+  });
+
+  // Find "up": structural models are dominated by horizontal slab faces
+  obj.updateMatrixWorld(true);
+  const area = [0, 0, 0], a = new THREE.Vector3(), b = new THREE.Vector3(), c3 = new THREE.Vector3(), n = new THREE.Vector3();
+  obj.traverse(o => {
+    if (!o.isMesh || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position, idx = o.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const step = Math.max(3, Math.floor(count / 600000) * 3);
+    for (let i = 0; i + 2 < count; i += step) {
+      const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld);
+      c3.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
+      n.subVectors(c3, b).cross(a.sub(b));
+      area[0] += Math.abs(n.x); area[1] += Math.abs(n.y); area[2] += Math.abs(n.z);
+    }
+  });
+  if (area[2] > area[1] * 1.15 && area[2] >= area[0]) obj.rotation.x = -Math.PI / 2;
+  else if (area[0] > area[1] * 1.15 && area[0] > area[2]) obj.rotation.z = Math.PI / 2;
+  obj.updateMatrixWorld(true);
+
+  // Sit the model on the origin, base at y = 0
+  box = new THREE.Box3().setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  obj.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  scene.add(obj);
+  box = new THREE.Box3().setFromObject(obj);
+
+  // Drawing-style edges (skipped on very heavy models)
+  if (verts < 1500000) {
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x1f2328, transparent: true, opacity: 0.55, clippingPlanes: [clip] });
+    obj.traverse(o => {
+      if (!o.isMesh) return;
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), lineMat);
+      o.add(l); edges.push(l);
+    });
+  } else {
+    $('b-edges').hidden = true;
+  }
+
+  // Ground shadow disc
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.z) * 0.85;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, 'rgba(31,35,40,.22)'); grd.addColorStop(1, 'rgba(31,35,40,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = -size.y * 0.002;
+  scene.add(disc);
+
+  frame();
+  $('cut').hidden = false;
+  status(null);
+}, xhr => {
+  const mb = (xhr.loaded / 1048576).toFixed(1);
+  status('Loading the 3D model  ' + mb + ' MB', xhr.total ? xhr.loaded / xhr.total : null);
+}, () => {
+  status('The 3D model could not be loaded. Check the connection and open the link again.', null, true);
+});
+
+// Keep the model centred in the free area above the title block
+function layout() {
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h;
+  const tb = $('titleblock').getBoundingClientRect();
+  const covered = (w <= 600) ? Math.max(0, h - tb.top + 12) : 0;
+  if (covered > 0) camera.setViewOffset(w, h + covered, 0, covered, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+function frame() {
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = size.length() / 2;
+  layout();
+  const vfov = THREE.MathUtils.degToRad(camera.fov / 2);
+  const hfov = Math.atan(Math.tan(vfov) * Math.min(camera.aspect, 1));
+  const fit = radius / Math.sin(Math.min(vfov, hfov)) * (innerWidth <= 600 ? 0.9 : 1.05);
+  const dir = new THREE.Vector3(1, 0.75, 1.15).normalize();
+  camera.position.copy(center).addScaledVector(dir, fit);
+  camera.near = fit / 200; camera.far = fit * 20; camera.updateProjectionMatrix();
+  controls.target.copy(center);
+  controls.maxDistance = fit * 4;
+  controls.update();
+  sun.position.copy(center).add(new THREE.Vector3(radius, radius * 2, radius * 0.6));
+  fill.position.copy(center).add(new THREE.Vector3(-radius, radius * 0.5, -radius));
+  home = { pos: camera.position.clone(), target: center.clone() };
+  applyCut();
+}
+
+function applyCut() {
+  if (!box) return;
+  const t = $('cut-range').value / 1000;
+  const span = box.max.y - box.min.y;
+  clip.constant = t >= 0.999 ? box.max.y + span : box.min.y + span * t;
+  renderer.localClippingEnabled = t < 0.999;
+}
+
+// ---- Tools
+function toggle(btn, on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+$('b-info').onclick = e => {
+  const tb = $('titleblock');
+  const open = tb.classList.contains('compact');
+  tb.classList.toggle('compact', !open); toggle(e.currentTarget, open);
+  layout();
+};
+if (!narrow) toggle($('b-info'), true);
+$('b-edges').onclick = e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  edges.forEach(l => l.visible = on); toggle(e.currentTarget, on);
+};
+$('b-rotate').onclick = e => {
+  controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate);
+};
+$('b-reset').onclick = () => {
+  if (!home) return;
+  camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
+};
+$('cut-range').oninput = applyCut;
+
+addEventListener('resize', layout);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
