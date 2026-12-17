@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>O-36-2026-STR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --concrete: #e6e4df;
+    --paper: #f6f5f2;
+    --ink: #1f2328;
+    --muted: #6b6f76;
+    --rule: #b9b6ae;
+    --safety: #f2c200;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: #e8e6e0;
+    color: var(--ink);
+    font: 15px/1.5 "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #view { position: fixed; left: 0; right: 0; bottom: 0; top: var(--bar); }
+  :root { --bar: 58px; }
+
+  /* Top bar */
+  .bar {
+    position: fixed; top: 0; left: 0; right: 0; height: var(--bar);
+    padding: 0 max(14px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    display: flex; align-items: center; gap: 14px;
+    background: var(--paper); border-bottom: 1.5px solid var(--ink); z-index: 5;
+  }
+  .bar-id { min-width: 0; flex: 1; }
+  .bar-id small { display: block; color: var(--muted); font-size: 12px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-id strong { display: block; font: 600 20px/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabs { display: flex; border: 1.5px solid var(--ink); }
+  .tabs button {
+    font: 500 14px/1 "Barlow", sans-serif; padding: 9px 14px; border: 0; background: var(--paper); color: var(--ink); cursor: pointer;
+  }
+  .tabs button + button { border-left: 1.5px solid var(--ink); }
+  .tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  .tabs button[aria-selected="true"] .count { color: var(--safety); }
+  .count { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; padding: 0; }
+  .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tabs button:focus-visible, .icon-btn:focus-visible, .presets button:focus-visible, .sheet-card:focus-visible { outline: 3px solid var(--safety); outline-offset: 2px; }
+  @media (max-width: 600px) {
+    :root { --bar: 54px; }
+    .bar { gap: 10px; }
+    .bar-id strong { font-size: 18px; }
+    .tabs button { padding: 8px 10px; font-size: 13px; }
+    #b-full { display: none; }
+  }
+
+  /* Selected element */
+  .pick {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center;
+    max-width: min(440px, calc(100vw - 120px));
+    padding: 8px 8px 8px 14px; background: var(--ink); color: var(--paper);
+  }
+  .pick[hidden] { display: none; }
+  .pick-label { grid-column: 1; color: var(--safety); font-size: 11.5px; }
+  .pick strong { grid-column: 1; font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+  .pick .icon-btn { grid-column: 2; grid-row: 1 / span 2; background: transparent; color: var(--paper); border-color: rgba(246,245,242,.35); }
+  @media (max-width: 600px) { .pick { left: 14px; transform: none; bottom: auto; top: calc(var(--bar) + 62px); max-width: calc(100vw - 100px); } }
+
+  /* View presets */
+  .presets {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: calc(var(--bar) + 14px);
+    display: flex; border: 1.5px solid var(--ink); background: var(--paper);
+  }
+  .presets button { font: 500 13px/1 "Barlow", sans-serif; padding: 8px 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+  .presets button + button { border-left: 1px solid var(--rule); }
+  .presets button.active { background: var(--concrete); }
+  @media (max-width: 600px) {
+    .presets { left: 14px; transform: none; }
+    .cut { top: calc(var(--bar) + 62px); }
+    .cut input { height: min(190px, 24vh); }
+    .sheet-card .meta { flex-direction: column; gap: 2px; }
+  }
+
+  /* Drawings */
+  #drawings {
+    position: fixed; left: 0; right: 0; bottom: 0; top: var(--bar);
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 22px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
+  }
+  #drawings[hidden] { display: none; }
+  .sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 42vw), 1fr)); gap: 16px; max-width: 1280px; margin: 0 auto; }
+  .sheet-card {
+    display: block; width: 100%; text-align: left; padding: 0; cursor: pointer;
+    background: var(--paper); border: 1.5px solid var(--ink); color: var(--ink);
+    box-shadow: 4px 4px 0 rgba(31, 35, 40, .14);
+  }
+  .sheet-card canvas { display: block; width: 100%; aspect-ratio: 1.414; background: #fff; border-bottom: 1px solid var(--rule); }
+  .sheet-card .meta { display: flex; gap: 10px; padding: 8px 10px 9px; align-items: baseline; }
+  .sheet-card .num { font: 600 17px/1.1 "Barlow Condensed", sans-serif; flex: none; }
+  .sheet-card .nm { font-size: 14px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+  .empty { max-width: 46ch; margin: 12vh auto 0; color: var(--muted); text-align: center; }
+
+  /* Sheet viewer */
+  #sheet { position: fixed; inset: 0; background: #2a2d31; z-index: 10; touch-action: none; }
+  #sheet[hidden] { display: none; }
+  #sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  #sheet canvas:active { cursor: grabbing; }
+  .sheet-bar {
+    position: absolute; top: 0; left: 0; right: 0; height: var(--bar);
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+    background: var(--paper); border-bottom: 1.5px solid var(--ink);
+  }
+  .sheet-bar .t { flex: 1; min-width: 0; }
+  .sheet-bar .t strong { display: block; font: 600 19px/1.1 "Barlow Condensed", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet-bar .t small { display: block; color: var(--muted); font-size: 12px; }
+  .sheet-hint { white-space: nowrap; position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: #c9ccd1; font-size: 12.5px; pointer-events: none; }
+
+  @media print { body * { display: none !important; } body::after { content: "This page is view only."; display: block; padding: 40px; } }
+  #view canvas { display: block; touch-action: none; outline: none; }
+
+  /* Title block: echoes the sheet the QR code was printed on */
+  .titleblock {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 92px));
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    box-shadow: 4px 4px 0 rgba(31, 35, 40, .18);
+    transition: transform .25s ease;
+  }
+  .titleblock.hidden { transform: translateY(calc(100% + 30px)); }
+  .tb-name {
+    display: flex; align-items: stretch;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .tb-name h1 {
+    flex: 1; margin: 0; padding: 10px 12px 8px;
+    font: 600 26px/1.05 "Barlow Condensed", "Arial Narrow", sans-serif;
+    letter-spacing: .005em;
+    overflow-wrap: anywhere;
+  }
+  .tb-stamp {
+    width: 12px; background: var(--safety);
+    border-left: 1.5px solid var(--ink);
+  }
+  .tb-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .tb-cell {
+    padding: 6px 12px 7px;
+    border-bottom: 1px solid var(--rule);
+    min-width: 0;
+  }
+  .tb-cell:nth-child(odd) { border-right: 1px solid var(--rule); }
+  .tb-cell.wide { grid-column: 1 / -1; border-right: 0; }
+  .tb-cell span { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.2; }
+  .tb-cell b { display: block; font-weight: 500; font-size: 14.5px; overflow-wrap: anywhere; }
+  .titleblock.compact .tb-grid { display: none; }
+  .tb-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 6px 12px 7px; color: var(--muted); font-size: 12px;
+  }
+
+  /* Tool strip */
+  .tools {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px; align-items: center;
+  }
+  .tools button {
+    width: 46px; height: 46px;
+    display: grid; place-items: center;
+    background: var(--paper); color: var(--ink);
+    border: 1.5px solid var(--ink); border-radius: 0;
+    cursor: pointer; padding: 0;
+  }
+  .tools button[aria-pressed="true"] { background: var(--ink); color: var(--safety); }
+  .tools button:focus-visible, .cut input:focus-visible { outline: 3px solid var(--safety); outline-offset: 2px; }
+  .tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .cut {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    top: calc(var(--bar) + 16px);
+    width: 56px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    color: var(--ink); font-size: 12px; line-height: 1.15; text-align: center;
+  }
+  .cut input {
+    writing-mode: vertical-lr; direction: rtl;
+    width: 30px; height: min(260px, 34vh);
+    accent-color: var(--ink);
+  }
+
+  /* Loading */
+  #status {
+    position: fixed; left: 50%; top: 42%;
+    transform: translate(-50%, -50%);
+    width: min(300px, 80vw);
+    text-align: center; color: var(--muted);
+  }
+  #status .bar { height: 4px; background: rgba(31,35,40,.12); margin-top: 10px; overflow: hidden; }
+  #status .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+  #status.error { color: var(--ink); }
+  #status.error .bar { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .titleblock, #status .bar i { transition: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-id"><small id="bar-org"></small><strong id="bar-name"></strong></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-model" aria-selected="true" aria-controls="view">3D model</button>
+    <button role="tab" id="t-dwg" aria-selected="false" aria-controls="drawings">Drawings <span class="count" id="dwg-count"></span></button>
+  </div>
+  <button class="icon-btn" id="b-full" title="Full screen" aria-label="Full screen">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+</header>
+
+<div id="view" aria-label="3D model of the structure"></div>
+
+<div class="presets" id="presets" role="group" aria-label="Camera">
+  <button data-v="iso" class="active">3D</button>
+  <button data-v="top">Top</button>
+  <button data-v="front">Front</button>
+  <button data-v="side">Side</button>
+</div>
+
+<section id="drawings" hidden aria-label="Drawings">
+  <div class="sheets" id="sheets"></div>
+</section>
+
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Drawing">
+  <canvas id="sheet-canvas"></canvas>
+  <div class="sheet-bar">
+    <button class="icon-btn" id="s-close" aria-label="Back to drawings"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="t"><strong id="s-title"></strong><small id="s-sub"></small></div>
+    <button class="icon-btn" id="s-prev" aria-label="Previous drawing"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
+    <button class="icon-btn" id="s-next" aria-label="Next drawing"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button>
+    <button class="icon-btn" id="s-fit" aria-label="Fit drawing to screen"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/><path d="M9 12h6M12 9v6"/></svg></button>
+  </div>
+  <div class="sheet-hint" id="s-hint">Pinch or scroll to zoom, drag to move</div>
+</div>
+
+<div id="status" role="status"><div id="status-text">Loading the 3D model</div><div class="bar"><i></i></div></div>
+
+<section class="titleblock" id="titleblock" aria-label="Project information">
+  <div class="tb-name"><h1 id="tb-title"></h1><div class="tb-stamp" aria-hidden="true"></div></div>
+  <div class="tb-grid" id="tb-grid"></div>
+  <div class="tb-foot"><span id="tb-org"></span><span id="tb-date"></span></div>
+</section>
+
+<div class="pick" id="pick" hidden role="status">
+  <span class="pick-label">Selected element</span>
+  <strong id="pick-name"></strong>
+  <button class="icon-btn" id="pick-close" aria-label="Clear selection"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
+<div class="cut" id="cut" hidden>
+  <input type="range" id="cut-range" min="0" max="1000" value="1000" aria-label="Cut the model at a level">
+  <label for="cut-range">Level cut</label>
+</div>
+
+<nav class="tools" aria-label="View tools">
+  <button id="b-info" aria-pressed="false" title="Project details" aria-label="Show project details">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14"/><path d="M3.5 10h17M12 10v9"/></svg>
+  </button>
+  <button id="b-edges" aria-pressed="false" title="Edges" aria-label="Show edges">
+    <svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>
+  </button>
+  <button id="b-mat" aria-pressed="true" title="Concrete finish" aria-label="Show as concrete">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><circle cx="9" cy="9" r=".9" fill="currentColor"/><circle cx="15" cy="12" r=".9" fill="currentColor"/><circle cx="10" cy="16" r=".9" fill="currentColor"/></svg>
+  </button>
+  <button id="b-rotate" aria-pressed="false" title="Turn slowly" aria-label="Turn the model slowly">
+    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>
+  </button>
+  <button id="b-reset" title="Reset view" aria-label="Reset the view">
+    <svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3.5"/></svg>
+  </button>
+</nav>
+
+<script>window.PROJECT = {"name":"O-36-2026-STR","model":"model.fbx?v=202612170938","organization":"","updated":"17 Dec 2026","fields":[{"label":"Issue date","value":"14-12-2026"}],"sheets":[{"number":"00","name":"VIEW 3D","file":"d/7b58a076d51c1a53.bin?v=202612170938","key":"7b58a076d51c1a53","thumb":"d/7b58a076d51c1a53t.bin?v=202612170938","tkey":"7b58a076d51c1a53t"},{"number":"01","name":"INDEX","file":"d/d2a3f10f396f9917.bin?v=202612170938","key":"d2a3f10f396f9917","thumb":"d/d2a3f10f396f9917t.bin?v=202612170938","tkey":"d2a3f10f396f9917t"},{"number":"02","name":"GENERAL NOTES (1/2)","file":"d/0c94b130bd26f1f9.bin?v=202612170938","key":"0c94b130bd26f1f9","thumb":"d/0c94b130bd26f1f9t.bin?v=202612170938","tkey":"0c94b130bd26f1f9t"},{"number":"03","name":"GENERAL NOTES (2/2)","file":"d/75d5fcef59e2d063.bin?v=202612170938","key":"75d5fcef59e2d063","thumb":"d/75d5fcef59e2d063t.bin?v=202612170938","tkey":"75d5fcef59e2d063t"},{"number":"04","name":"FOUNDATIONS \u0026 WALLS (1/4)","file":"d/1b625021a0fefbdf.bin?v=202612170938","key":"1b625021a0fefbdf","thumb":"d/1b625021a0fefbdft.bin?v=202612170938","tkey":"1b625021a0fefbdft"},{"number":"05","name":"FOUNDATIONS \u0026 WALLS (2/4)","file":"d/978cb2362b1d1b51.bin?v=202612170938","key":"978cb2362b1d1b51","thumb":"d/978cb2362b1d1b51t.bin?v=202612170938","tkey":"978cb2362b1d1b51t"},{"number":"06","name":"FOUNDATIONS \u0026 WALLS (3/4)","file":"d/e2848523bb56e6aa.bin?v=202612170938","key":"e2848523bb56e6aa","thumb":"d/e2848523bb56e6aat.bin?v=202612170938","tkey":"e2848523bb56e6aat"},{"number":"07","name":"FOUNDATIONS \u0026 WALLS (4/4)","file":"d/2e4bf4dab794f2e1.bin?v=202612170938","key":"2e4bf4dab794f2e1","thumb":"d/2e4bf4dab794f2e1t.bin?v=202612170938","tkey":"2e4bf4dab794f2e1t"},{"number":"08","name":"COLUMNS (1/1)","file":"d/6ae899ced440484c.bin?v=202612170938","key":"6ae899ced440484c","thumb":"d/6ae899ced440484ct.bin?v=202612170938","tkey":"6ae899ced440484ct"},{"number":"09","name":"BEAMS (1/3)","file":"d/c685d781ae79417c.bin?v=202612170938","key":"c685d781ae79417c","thumb":"d/c685d781ae79417ct.bin?v=202612170938","tkey":"c685d781ae79417ct"},{"number":"10","name":"BEAMS (2/3)","file":"d/9b590e8328eb2378.bin?v=202612170938","key":"9b590e8328eb2378","thumb":"d/9b590e8328eb2378t.bin?v=202612170938","tkey":"9b590e8328eb2378t"},{"number":"11","name":"BEAMS (3/3)","file":"d/7bf42244413ed5a5.bin?v=202612170938","key":"7bf42244413ed5a5","thumb":"d/7bf42244413ed5a5t.bin?v=202612170938","tkey":"7bf42244413ed5a5t"},{"number":"12","name":"SLABS (1/1)","file":"d/366b47a95caf0701.bin?v=202612170938","key":"366b47a95caf0701","thumb":"d/366b47a95caf0701t.bin?v=202612170938","tkey":"366b47a95caf0701t"},{"number":"13","name":"STAIRS (1/2)","file":"d/b2ee8a1c65a8b984.bin?v=202612170938","key":"b2ee8a1c65a8b984","thumb":"d/b2ee8a1c65a8b984t.bin?v=202612170938","tkey":"b2ee8a1c65a8b984t"},{"number":"14","name":"STAIRS (2/2)","file":"d/d111a5b9723eb9a1.bin?v=202612170938","key":"d111a5b9723eb9a1","thumb":"d/d111a5b9723eb9a1t.bin?v=202612170938","tkey":"d111a5b9723eb9a1t"},{"number":"15","name":"SURVEY PLAN","file":"d/655c72b1634f5378.bin?v=202612170938","key":"655c72b1634f5378","thumb":"d/655c72b1634f5378t.bin?v=202612170938","tkey":"655c72b1634f5378t"},{"number":"16","name":"GROUND FLOOR PLAN","file":"d/9c8f083109e3dc7e.bin?v=202612170938","key":"9c8f083109e3dc7e","thumb":"d/9c8f083109e3dc7et.bin?v=202612170938","tkey":"9c8f083109e3dc7et"},{"number":"17","name":"FIRST FLOOR PLAN","file":"d/febad8fcc80e7ec6.bin?v=202612170938","key":"febad8fcc80e7ec6","thumb":"d/febad8fcc80e7ec6t.bin?v=202612170938","tkey":"febad8fcc80e7ec6t"},{"number":"18","name":"SECOND FLOOR PLAN","file":"d/d40f75e99e78ca8b.bin?v=202612170938","key":"d40f75e99e78ca8b","thumb":"d/d40f75e99e78ca8bt.bin?v=202612170938","tkey":"d40f75e99e78ca8bt"},{"number":"19","name":"ROOF FLOOR PLAN","file":"d/1c1e4c1d269f3ec2.bin?v=202612170938","key":"1c1e4c1d269f3ec2","thumb":"d/1c1e4c1d269f3ec2t.bin?v=202612170938","tkey":"1c1e4c1d269f3ec2t"},{"number":"20","name":"COLUMNS \u0026 AXES","file":"d/56e40b5155f29eec.bin?v=202612170938","key":"56e40b5155f29eec","thumb":"d/56e40b5155f29eect.bin?v=202612170938","tkey":"56e40b5155f29eect"},{"number":"21","name":"FOOTING PLAN","file":"d/1d5916b5fd8147eb.bin?v=202612170938","key":"1d5916b5fd8147eb","thumb":"d/1d5916b5fd8147ebt.bin?v=202612170938","tkey":"1d5916b5fd8147ebt"},{"number":"22","name":"GROUND BEAM PLAN","file":"d/dd0872d84d28fe37.bin?v=202612170938","key":"dd0872d84d28fe37","thumb":"d/dd0872d84d28fe37t.bin?v=202612170938","tkey":"dd0872d84d28fe37t"},{"number":"23","name":"GROUND FLOOR SLAB","file":"d/3ab100408f23cec9.bin?v=202612170938","key":"3ab100408f23cec9","thumb":"d/3ab100408f23cec9t.bin?v=202612170938","tkey":"3ab100408f23cec9t"},{"number":"24","name":"FIRST FLOOR SLAB","file":"d/f8bbc6abe0e14097.bin?v=202612170938","key":"f8bbc6abe0e14097","thumb":"d/f8bbc6abe0e14097t.bin?v=202612170938","tkey":"f8bbc6abe0e14097t"},{"number":"25","name":"SECOND FLOOR SLAB","file":"d/9db9d3a9ffba8932.bin?v=202612170938","key":"9db9d3a9ffba8932","thumb":"d/9db9d3a9ffba8932t.bin?v=202612170938","tkey":"9db9d3a9ffba8932t"},{"number":"26","name":"ROOF FLOOR SLAB","file":"d/c2eed8ec5671a447.bin?v=202612170938","key":"c2eed8ec5671a447","thumb":"d/c2eed8ec5671a447t.bin?v=202612170938","tkey":"c2eed8ec5671a447t"},{"number":"27","name":"SCHEDULE (1)","file":"d/62c9facc60988607.bin?v=202612170938","key":"62c9facc60988607","thumb":"d/62c9facc60988607t.bin?v=202612170938","tkey":"62c9facc60988607t"},{"number":"28","name":"SCHEDULE (2)","file":"d/db5b27224194428b.bin?v=202612170938","key":"db5b27224194428b","thumb":"d/db5b27224194428bt.bin?v=202612170938","tkey":"db5b27224194428bt"},{"number":"29","name":"SCHEDULE 3","file":"d/fba19d2058ed36f1.bin?v=202612170938","key":"fba19d2058ed36f1","thumb":"d/fba19d2058ed36f1t.bin?v=202612170938","tkey":"fba19d2058ed36f1t"},{"number":"30","name":"SCHEDULE 4","file":"d/e68db83a7cbba1be.bin?v=202612170938","key":"e68db83a7cbba1be","thumb":"d/e68db83a7cbba1bet.bin?v=202612170938","tkey":"e68db83a7cbba1bet"},{"number":"31","name":"SCHEDULE 5","file":"d/3c3d4ebd82a1d591.bin?v=202612170938","key":"3c3d4ebd82a1d591","thumb":"d/3c3d4ebd82a1d591t.bin?v=202612170938","tkey":"3c3d4ebd82a1d591t"},{"number":"32","name":"SCHEDULE 6","file":"d/ab0ee59946272e35.bin?v=202612170938","key":"ab0ee59946272e35","thumb":"d/ab0ee59946272e35t.bin?v=202612170938","tkey":"ab0ee59946272e35t"}]};</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const P = window.PROJECT;
+const $ = id => document.getElementById(id);
+
+// ---- Title block
+document.title = P.name || document.title;
+$('bar-name').textContent = P.name || 'Project';
+$('bar-org').textContent = P.organization || 'Structural model';
+$('tb-title').textContent = P.name || 'Project';
+const grid = $('tb-grid');
+const cells = (P.fields || []).filter(f => f.value && String(f.value).trim());
+const pairs = cells.filter(f => !f.wide);
+if (pairs.length % 2 === 1) pairs[pairs.length - 1].wide = true;
+cells.sort((x, y) => (x.wide ? 1 : 0) - (y.wide ? 1 : 0));
+cells.forEach(f => {
+  const c = document.createElement('div');
+  c.className = 'tb-cell' + (f.wide ? ' wide' : '');
+  const s = document.createElement('span'); s.textContent = f.label;
+  const b = document.createElement('b'); b.textContent = f.value;
+  c.append(s, b); grid.append(c);
+});
+$('tb-org').textContent = P.organization || '';
+const narrow = matchMedia('(max-width: 600px)').matches;
+if (narrow) $('titleblock').classList.add('compact');
+$('tb-date').textContent = P.updated ? 'Updated ' + P.updated : '';
+
+// ---- Scene
+const view = $('view');
+const mobile = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2));
+renderer.setSize(view.clientWidth || innerWidth, view.clientHeight || innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+view.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 1e6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotateSpeed = 0.8;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+// Daylight: soft sky dome for reflections, warm sun with crisp shadows
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.32;
+scene.add(new THREE.HemisphereLight(0xdfe9f3, 0xb59f82, 0.6));
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.03;
+sun.shadow.radius = 3;
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xd8e4f0, 0.35);
+scene.add(fill);
+
+// Sky gradient behind the model + haze into the horizon
+(function sky() {
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#bfcfdd'); gr.addColorStop(0.55, '#e4e2dc'); gr.addColorStop(1, '#e4e2dc');
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+})();
+
+// ---- Post-processing: ambient occlusion (contact shadows in every corner) + anti-aliasing
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+const ao = new GTAOPass(scene, camera, 1, 1);
+ao.blendIntensity = 1.0;
+composer.addPass(ao);
+composer.addPass(new OutputPass());
+
+// ---- Procedural concrete (no image files): textures + matching normal maps
+const RND = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(11);
+function blobs(g, N, count, rMin, rMax, alpha) {
+  for (let i = 0; i < count; i++) {
+    const x = RND() * N, y = RND() * N, r = rMin + RND() * (rMax - rMin), light = RND() < 0.5;
+    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+      const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+      gr.addColorStop(0, light ? `rgba(255,252,246,${alpha})` : `rgba(60,56,50,${alpha})`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+    }
+  }
+}
+function grain(g, N, amount) {
+  const img = g.getImageData(0, 0, N, N), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (RND() - 0.5) * amount; d[i] += n; d[i + 1] += n; d[i + 2] += n * 0.94; }
+  g.putImageData(img, 0, 0);
+}
+function pores(g, N, count, maxR) {
+  for (let i = 0; i < count; i++) {
+    const x = RND() * N, y = RND() * N, r = 0.6 + RND() * maxR;
+    g.fillStyle = `rgba(48,45,41,${0.4 + RND() * 0.4})`;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.18)';
+    g.beginPath(); g.arc(x + r * 0.35, y + r * 0.35, r * 0.6, 0, Math.PI * 2); g.fill();
+  }
+}
+function normalFrom(cv, strength) {
+  const N = cv.width, src = cv.getContext('2d').getImageData(0, 0, N, N).data;
+  const out = document.createElement('canvas'); out.width = out.height = N;
+  const o = out.getContext('2d'), img = o.createImageData(N, N), d = img.data;
+  const h = (x, y) => src[(((y + N) % N) * N + ((x + N) % N)) * 4] / 255;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (h(x + 1, y) - h(x - 1, y)) * strength, dy = (h(x, y + 1) - h(x, y - 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
+    d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+  }
+  o.putImageData(img, 0, 0);
+  return out;
+}
+function texSet(cv, normalStrength, roughBase) {
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const normal = new THREE.CanvasTexture(normalFrom(cv, normalStrength));
+  // roughness: darker (denser) paste a little smoother
+  const rc = document.createElement('canvas'); rc.width = rc.height = cv.width;
+  const rg = rc.getContext('2d'); rg.drawImage(cv, 0, 0);
+  rg.globalCompositeOperation = 'difference'; rg.fillStyle = `rgb(${roughBase},${roughBase},${roughBase})`; rg.fillRect(0, 0, rc.width, rc.height);
+  const rough = new THREE.CanvasTexture(rc);
+  [map, normal, rough].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); });
+  return { map, normal, rough };
+}
+// Vertical faces: off-form concrete, one texture = 2.44 x 2.44 m (two 1.22 m plywood sheets, tie holes)
+function formworkTexture() {
+  const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#a7a39b'; g.fillRect(0, 0, N, N);
+  // each plywood sheet casts slightly differently
+  for (let p = 0; p < 2; p++) { g.fillStyle = p ? 'rgba(255,250,240,.05)' : 'rgba(40,36,30,.04)'; g.fillRect(p * N / 2, 0, N / 2, N); }
+  blobs(g, N, 160, 40, 220, 0.05);
+  // faint wood-grain transfer
+  g.strokeStyle = 'rgba(70,64,56,.05)'; g.lineWidth = 1;
+  for (let i = 0; i < 260; i++) {
+    const y = RND() * N; g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= N; x += 32) g.lineTo(x, y + Math.sin(x * 0.01 + i) * 3);
+    g.stroke();
+  }
+  grain(g, N, 22);
+  // sheet joints: thin cement-paste ridges
+  g.fillStyle = 'rgba(70,66,60,.45)'; g.fillRect(N / 2 - 1, 0, 2, N); g.fillRect(0, 0, 2, N); g.fillRect(0, 0, N, 2);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(N / 2 + 1, 0, 1, N);
+  // tie holes, 0.61 m grid
+  for (let ix = 0; ix < 4; ix++) for (let iy = 0; iy < 4; iy++) {
+    const x = (ix + 0.5) * N / 4, y = (iy + 0.5) * N / 4, r = N * 0.007;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.6);
+    gr.addColorStop(0, 'rgba(45,42,38,.55)'); gr.addColorStop(0.55, 'rgba(60,56,50,.35)'); gr.addColorStop(1, 'rgba(60,56,50,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 1.6, 0, Math.PI * 2); g.fill();
+  }
+  pores(g, N, 900, 1.8);
+  return texSet(cv, 3.2, 70);
+}
+// Horizontal faces: power-floated slab, one texture = 2 x 2 m
+function slabTexture() {
+  const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#aeaaa2'; g.fillRect(0, 0, N, N);
+  blobs(g, N, 120, 80, 300, 0.05);
+  // trowel swirls
+  for (let i = 0; i < 90; i++) {
+    const x = RND() * N, y = RND() * N, r = 40 + RND() * 120;
+    g.strokeStyle = `rgba(${RND() < 0.5 ? '255,252,246' : '70,66,60'},.07)`; g.lineWidth = 6 + RND() * 14;
+    g.beginPath(); g.arc(x, y, r, RND() * 6, RND() * 6 + 1.6); g.stroke();
+  }
+  grain(g, N, 16);
+  pores(g, N, 260, 1.1);
+  return texSet(cv, 1.6, 95);
+}
+const formTex = formworkTexture(), slabTex = slabTexture();
+function concreteMaterial(t, color) {
+  return new THREE.MeshStandardMaterial({
+    map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.9, 0.9),
+    roughness: 0.94, metalness: 0, color, side: THREE.DoubleSide, clippingPlanes: [clip],
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+  });
+}
+
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+let model = null, edges = [], home = null, box = null, mpu = 1;
+
+function status(text, pct, isError) {
+  const el = $('status');
+  if (text === null) { el.hidden = true; return; }
+  el.hidden = false;
+  el.classList.toggle('error', !!isError);
+  $('status-text').textContent = text;
+  if (pct != null) el.querySelector('i').style.width = Math.round(pct * 100) + '%';
+}
+
+// Metres per file unit, read from the FBX header (UnitScaleFactor = centimetres per unit)
+function unitScale(buf) {
+  const u8 = new Uint8Array(buf), key = 'UnitScaleFactor';
+  outer: for (let i = 0; i < Math.min(u8.length, 400000); i++) {
+    for (let k = 0; k < key.length; k++) if (u8[i + k] !== key.charCodeAt(k)) continue outer;
+    const head = String.fromCharCode(...u8.subarray(i, i + 120));
+    const m = head.match(/UnitScaleFactor"?\s*,\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*([0-9.eE+-]+)/);
+    if (m) return parseFloat(m[1]) / 100;
+    for (let j = i + key.length; j < i + 90; j++) {
+      if (u8[j] === 0x44) {
+        const v = new DataView(buf, j + 1, 8).getFloat64(0, true);
+        if (v > 0.0001 && v < 100000) return v / 100;
+      }
+    }
+  }
+  return null;
+}
+
+new THREE.FileLoader().setResponseType('arraybuffer').load(P.model, buf => {
+  let obj;
+  try { obj = new FBXLoader().parse(buf, ''); }
+  catch (e) { status('The 3D model could not be read.', null, true); return; }
+  model = obj;
+  let verts = 0;
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    verts += o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => {
+      m.side = THREE.DoubleSide;
+      if (m.transparent && m.opacity < 0.05) m.opacity = 0.35;
+      m.clippingPlanes = [clip];
+      m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
+    });
+  });
+
+  // Find "up": structural models are dominated by horizontal slab faces
+  obj.updateMatrixWorld(true);
+  const area = [0, 0, 0], a = new THREE.Vector3(), b = new THREE.Vector3(), c3 = new THREE.Vector3(), n = new THREE.Vector3();
+  obj.traverse(o => {
+    if (!o.isMesh || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position, idx = o.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    const step = Math.max(3, Math.floor(count / 600000) * 3);
+    for (let i = 0; i + 2 < count; i += step) {
+      const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld);
+      c3.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
+      n.subVectors(c3, b).cross(a.sub(b));
+      area[0] += Math.abs(n.x); area[1] += Math.abs(n.y); area[2] += Math.abs(n.z);
+    }
+  });
+  if (area[2] > area[1] * 1.15 && area[2] >= area[0]) obj.rotation.x = -Math.PI / 2;
+  else if (area[0] > area[1] * 1.15 && area[0] > area[2]) obj.rotation.z = Math.PI / 2;
+  obj.updateMatrixWorld(true);
+
+  // Sit the model on the origin, base at y = 0
+  box = new THREE.Box3().setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  obj.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  scene.add(obj);
+  box = new THREE.Box3().setFromObject(obj);
+
+  // Real-world scale for textures, AO and the ground
+  const height = Math.max(box.max.y - box.min.y, 1e-6);
+  mpu = unitScale(buf) || 0;
+  if (!(mpu > 0) || height * mpu < 1.5 || height * mpu > 400) mpu = 12 / height; // fallback: assume ~12 m tall
+  const unitsPerMetre = 1 / mpu;
+
+  // Off-form concrete on vertical faces, floated finish on slabs (world-space UVs in metres)
+  const wallMat = concreteMaterial(formTex, 0xffffff), slabMat = concreteMaterial(slabTex, 0xf4f2ee);
+  const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3(), nn = new THREE.Vector3(), tmp = new THREE.Vector3();
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    o.userData.original = o.material;
+    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+    const pos = geo.attributes.position, tri = pos.count / 3;
+    const flat = [], wall = [];
+    for (let t = 0; t < tri; t++) {
+      pa.fromBufferAttribute(pos, t * 3).applyMatrix4(o.matrixWorld);
+      pb.fromBufferAttribute(pos, t * 3 + 1).applyMatrix4(o.matrixWorld);
+      pc.fromBufferAttribute(pos, t * 3 + 2).applyMatrix4(o.matrixWorld);
+      nn.subVectors(pc, pb).cross(tmp.subVectors(pa, pb)).normalize();
+      (Math.abs(nn.y) > 0.7 ? flat : wall).push(t);
+    }
+    const order = flat.concat(wall);
+    const np = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
+    order.forEach((t, k) => {
+      pa.fromBufferAttribute(pos, t * 3).applyMatrix4(o.matrixWorld);
+      pb.fromBufferAttribute(pos, t * 3 + 1).applyMatrix4(o.matrixWorld);
+      pc.fromBufferAttribute(pos, t * 3 + 2).applyMatrix4(o.matrixWorld);
+      nn.subVectors(pc, pb).cross(tmp.subVectors(pa, pb));
+      const ax = Math.abs(nn.x), ay = Math.abs(nn.y), az = Math.abs(nn.z);
+      const tileU = (ay >= ax && ay >= az) ? 2.0 : 2.44;
+      for (let j = 0; j < 3; j++) {
+        const src = t * 3 + j, dst = k * 3 + j;
+        np[dst * 3] = pos.getX(src); np[dst * 3 + 1] = pos.getY(src); np[dst * 3 + 2] = pos.getZ(src);
+        const p = j === 0 ? pa : j === 1 ? pb : pc;
+        let u, v;
+        if (ay >= ax && ay >= az) { u = p.x; v = p.z; } else if (ax >= az) { u = p.z; v = p.y; } else { u = p.x; v = p.y; }
+        uv[dst * 2] = u * mpu / tileU; uv[dst * 2 + 1] = v * mpu / tileU;
+      }
+    });
+    const g2 = new THREE.BufferGeometry();
+    g2.setAttribute('position', new THREE.BufferAttribute(np, 3));
+    g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g2.computeVertexNormals();
+    g2.addGroup(0, flat.length * 3, 0);
+    g2.addGroup(flat.length * 3, wall.length * 3, 1);
+    o.geometry = g2;
+    o.material = [slabMat, wallMat];
+    o.userData.concrete = o.material;
+    o.castShadow = true; o.receiveShadow = true;
+  });
+
+  // Fine edge lines (off by default, for a drawing-like look)
+  if (verts < 1500000) {
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x1f2328, transparent: true, opacity: 0.45, clippingPlanes: [clip] });
+    obj.traverse(o => {
+      if (!o.isMesh || o.isLineSegments) return;
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), lineMat);
+      l.visible = false; o.add(l); edges.push(l);
+    });
+    toggle($('b-edges'), false);
+  } else {
+    $('b-edges').hidden = true;
+  }
+
+  // Site ground: compacted sand, fading into the haze
+  const size = box.getSize(new THREE.Vector3());
+  const R = Math.max(size.x, size.z) * 6;
+  const gc = document.createElement('canvas'); gc.width = gc.height = 512;
+  const gg = gc.getContext('2d'); gg.fillStyle = '#c4b69c'; gg.fillRect(0, 0, 512, 512);
+  blobs(gg, 512, 80, 20, 120, 0.06); grain(gg, 512, 26);
+  const gt = new THREE.CanvasTexture(gc); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace;
+  gt.repeat.set(R * 2 * mpu / 6, R * 2 * mpu / 6); gt.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const groundMat = new THREE.MeshStandardMaterial({ map: gt, roughness: 1, metalness: 0 });
+  groundMat.onBeforeCompile = sh => {
+    sh.uniforms.fadeR = { value: R };
+    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = 'uniform float fadeR; varying vec3 vWp;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+      '#include <dithering_fragment>\nfloat fd = smoothstep(fadeR*0.25, fadeR*0.95, length(vWp.xz));\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.776,0.761,0.722), fd);');
+  };
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(R, 96), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -height * 0.0015; ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Ambient occlusion sized to the building (about 0.7 m reach)
+  ao.updateGtaoMaterial({ radius: 0.7 * unitsPerMetre, distanceExponent: 1.5, thickness: 1.0 * unitsPerMetre, scale: 1.0, samples: mobile ? 12 : 16 });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: mobile ? 12 : 16 });
+
+  frame();
+  $('cut').hidden = false;
+  status(null);
+}, xhr => {
+  const mb = (xhr.loaded / 1048576).toFixed(1);
+  status('Loading the 3D model  ' + mb + ' MB', xhr.total ? xhr.loaded / xhr.total : null);
+}, () => {
+  status('The 3D model could not be loaded. Check the connection and open the link again.', null, true);
+});
+
+// ---- Tap an element to see what it is
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let picked = null, downAt = null;
+const hiMat = new THREE.MeshBasicMaterial({ color: 0xf2c200, transparent: true, opacity: 0.38, depthTest: true,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: [clip] });
+renderer.domElement.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!model || !downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObject(model, true).find(h => h.object.isMesh && h.object !== picked &&
+    (!renderer.localClippingEnabled || h.point.y <= clip.constant));
+  if (picked) { picked.parent.remove(picked); picked = null; }
+  if (!hit) { $('pick').hidden = true; return; }
+  picked = new THREE.Mesh(hit.object.geometry, hiMat);
+  hit.object.add(picked);
+  const nm = (o => { while (o && (!o.name || /^Model$|^Scene$/i.test(o.name))) o = o.parent; return o ? o.name : ''; })(hit.object);
+  $('pick-name').textContent = nm.replace(/\s*\[\d+\]\s*$/, '').replace(/_/g, ' ') || 'Element';
+  $('pick').hidden = false;
+});
+$('pick-close').onclick = () => { if (picked) { picked.parent.remove(picked); picked = null; } $('pick').hidden = true; };
+
+// Keep the model centred in the free area above the title block
+function layout() {
+  const w = view.clientWidth, h = view.clientHeight;
+  if (!w || !h) return;
+  camera.aspect = w / h;
+  const tb = $('titleblock').getBoundingClientRect();
+  const covered = (w <= 600) ? Math.max(0, view.getBoundingClientRect().bottom - tb.top + 12) : 0;
+  if (covered > 0) camera.setViewOffset(w, h + covered, 0, covered, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(w, h);
+}
+
+function frame() {
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = size.length() / 2;
+  layout();
+  const vfov = THREE.MathUtils.degToRad(camera.fov / 2);
+  const hfov = Math.atan(Math.tan(vfov) * Math.min(camera.aspect, 1));
+  const fit = radius / Math.sin(Math.min(vfov, hfov)) * (innerWidth <= 600 ? 0.9 : 1.05);
+  const dir = new THREE.Vector3(1, 0.75, 1.15).normalize();
+  camera.position.copy(center).addScaledVector(dir, fit);
+  camera.near = fit / 200; camera.far = fit * 20; camera.updateProjectionMatrix();
+  controls.target.copy(center);
+  controls.maxDistance = fit * 4;
+  controls.update();
+  sun.position.copy(center).add(new THREE.Vector3(radius * 1.1, radius * 2.2, radius * 0.7));
+  sun.target.position.copy(center);
+  const sc = sun.shadow.camera;
+  sc.left = sc.bottom = -radius * 1.3; sc.right = sc.top = radius * 1.3;
+  sc.near = radius * 0.1; sc.far = radius * 6; sc.updateProjectionMatrix();
+  fill.position.copy(center).add(new THREE.Vector3(-radius, radius * 0.5, -radius));
+  home = { pos: camera.position.clone(), target: center.clone() };
+  applyCut();
+}
+
+function setView(kind) {
+  if (!box) return;
+  const center = box.getCenter(new THREE.Vector3());
+  const dist = home.pos.distanceTo(home.target);
+  const dirs = { iso: new THREE.Vector3(1, 0.75, 1.15), top: new THREE.Vector3(0, 1, 0.0001),
+                 front: new THREE.Vector3(0, 0.08, 1), side: new THREE.Vector3(1, 0.08, 0) };
+  const to = center.clone().addScaledVector(dirs[kind].normalize(), dist);
+  const from = camera.position.clone(), fromT = controls.target.clone();
+  const t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
+  (function step(now) {
+    const k = ms ? Math.min(1, (now - t0) / ms) : 1, e = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(from, to, e); controls.target.lerpVectors(fromT, center, e); controls.update();
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+  document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('active', b.dataset.v === kind));
+}
+document.querySelectorAll('#presets button').forEach(b => b.onclick = () => setView(b.dataset.v));
+
+function applyCut() {
+  if (!box) return;
+  const t = $('cut-range').value / 1000;
+  const span = box.max.y - box.min.y;
+  clip.constant = t >= 0.999 ? box.max.y + span : box.min.y + span * t;
+  renderer.localClippingEnabled = t < 0.999;
+  ao.enabled = t >= 0.999;
+}
+
+// ---- Tools
+function toggle(btn, on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+$('b-info').onclick = e => {
+  const tb = $('titleblock');
+  const open = tb.classList.contains('compact');
+  tb.classList.toggle('compact', !open); toggle(e.currentTarget, open);
+  layout();
+};
+if (!narrow) toggle($('b-info'), true);
+$('b-edges').onclick = e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  edges.forEach(l => l.visible = on); toggle(e.currentTarget, on);
+};
+$('b-mat').onclick = e => {
+  if (!model) return;
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  let conc = null;
+  model.traverse(o => { if (o.isMesh && o.userData.concrete) conc = o.userData.concrete; });
+  model.traverse(o => {
+    if (!o.isMesh || !o.userData.concrete) return;
+    o.material = on ? o.userData.concrete : o.userData.original;
+  });
+  toggle(e.currentTarget, on);
+};
+$('b-rotate').onclick = e => {
+  controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate);
+};
+$('b-reset').onclick = () => {
+  if (!home) return;
+  camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
+};
+$('cut-range').oninput = applyCut;
+
+addEventListener('resize', () => { layout(); if (!$('sheet').hidden) drawSheet(); });
+
+// ---- Tabs
+function showTab(dwg) {
+  $('t-model').setAttribute('aria-selected', String(!dwg));
+  $('t-dwg').setAttribute('aria-selected', String(dwg));
+  $('drawings').hidden = !dwg;
+  if (dwg) $('pick').hidden = true;
+  ['view', 'presets', 'titleblock'].forEach(id => $(id).style.visibility = dwg ? 'hidden' : '');
+  document.querySelector('.tools').style.visibility = dwg ? 'hidden' : '';
+  $('cut').style.visibility = dwg ? 'hidden' : '';
+  if (dwg) loadThumbs();
+}
+$('t-model').onclick = () => showTab(false);
+$('t-dwg').onclick = () => showTab(true);
+$('b-full').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+};
+
+// ---- Drawings (view only: decoded in memory and painted on canvas with a watermark)
+const sheets = P.sheets || [];
+$('dwg-count').textContent = sheets.length ? '(' + sheets.length + ')' : '';
+if (!sheets.length) $('t-dwg').hidden = true;
+const grid2 = $('sheets');
+sheets.forEach((sh, i) => {
+  const b = document.createElement('button');
+  b.className = 'sheet-card'; b.type = 'button';
+  b.setAttribute('aria-label', 'Open drawing ' + sh.number + ' ' + sh.name);
+  const cv = document.createElement('canvas'); cv.width = 520; cv.height = 368;
+  const meta = document.createElement('div'); meta.className = 'meta';
+  const n = document.createElement('span'); n.className = 'num'; n.textContent = sh.number;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = sh.name;
+  meta.append(n, nm); b.append(cv, meta);
+  b.onclick = () => openSheet(i);
+  grid2.append(b);
+  sh.card = cv;
+});
+
+function unscramble(buf, key) {
+  const d = new Uint8Array(buf), k = new TextEncoder().encode(key);
+  for (let i = 0; i < d.length; i++) d[i] ^= k[i % k.length] ^ ((i * 31) & 255);
+  return d;
+}
+async function decode(url, key) {
+  const r = await fetch(url, { cache: 'force-cache' });
+  if (!r.ok) throw new Error('missing');
+  return createImageBitmap(new Blob([unscramble(await r.arrayBuffer(), key)], { type: 'image/jpeg' }));
+}
+const wmText = 'View only   ' + (P.organization ? P.organization + '   ' : '') + (P.name || '');
+function watermark(ctx, w, h, scale) {
+  ctx.save();
+  ctx.translate(w / 2, h / 2); ctx.rotate(-Math.PI / 6);
+  ctx.font = '600 ' + Math.round(15 * scale) + 'px Barlow, sans-serif';
+  ctx.fillStyle = 'rgba(31,35,40,.10)'; ctx.textAlign = 'center';
+  const stepX = ctx.measureText(wmText).width + 80 * scale, stepY = 90 * scale, R = Math.hypot(w, h);
+  for (let y = -R; y < R; y += stepY)
+    for (let x = -R + ((y / stepY) % 2 ? stepX / 2 : 0); x < R; x += stepX) ctx.fillText(wmText, x, y);
+  ctx.restore();
+}
+let thumbsStarted = false;
+async function loadThumbs() {
+  if (thumbsStarted) return; thumbsStarted = true;
+  for (const sh of sheets) {
+    try {
+      const bmp = await decode(sh.thumb || sh.file, sh.tkey || sh.key);
+      const cv = sh.card, ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const s = Math.min(cv.width / bmp.width, cv.height / bmp.height);
+      ctx.drawImage(bmp, (cv.width - bmp.width * s) / 2, (cv.height - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+      watermark(ctx, cv.width, cv.height, 0.7);
+      bmp.close?.();
+    } catch (e) { /* card stays blank */ }
+  }
+}
+
+const sc = $('sheet-canvas'), sctx = sc.getContext('2d');
+let cur = -1, bmp = null, zoom = 1, ox = 0, oy = 0;
+async function openSheet(i) {
+  cur = (i + sheets.length) % sheets.length;
+  const sh = sheets[cur];
+  $('sheet').hidden = false;
+  $('s-title').textContent = sh.number + '  ' + sh.name;
+  $('s-sub').textContent = 'Drawing ' + (cur + 1) + ' of ' + sheets.length + ', loading';
+  bmp = null; drawSheet();
+  try {
+    const b = await decode(sh.file, sh.key);
+    if (sheets[cur] !== sh) return;
+    bmp = b; fit(); $('s-sub').textContent = 'Drawing ' + (cur + 1) + ' of ' + sheets.length;
+  } catch (e) { $('s-sub').textContent = 'This drawing could not be loaded. Check the connection and open it again.'; }
+}
+function fit() {
+  if (!bmp) return;
+  const w = sc.clientWidth, h = sc.clientHeight - parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bar'));
+  zoom = Math.min(w / bmp.width, h / bmp.height) * 0.96;
+  ox = (w - bmp.width * zoom) / 2; oy = (sc.clientHeight - h) + (h - bmp.height * zoom) / 2;
+  drawSheet();
+}
+function drawSheet() {
+  const dpr = Math.min(devicePixelRatio, 2), w = sc.clientWidth, h = sc.clientHeight;
+  if (sc.width !== Math.round(w * dpr)) { sc.width = Math.round(w * dpr); sc.height = Math.round(h * dpr); }
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sctx.fillStyle = '#2a2d31'; sctx.fillRect(0, 0, w, h);
+  if (!bmp) return;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.fillStyle = '#fff'; sctx.fillRect(ox, oy, bmp.width * zoom, bmp.height * zoom);
+  sctx.drawImage(bmp, ox, oy, bmp.width * zoom, bmp.height * zoom);
+  sctx.save(); sctx.beginPath(); sctx.rect(ox, oy, bmp.width * zoom, bmp.height * zoom); sctx.clip();
+  watermark(sctx, w, h, 1); sctx.restore();
+}
+function zoomAt(f, x, y) {
+  if (!bmp) return;
+  const nz = Math.max(0.05, Math.min(zoom * f, 4));
+  ox = x - (x - ox) * nz / zoom; oy = y - (y - oy) * nz / zoom; zoom = nz; drawSheet();
+}
+const pts = new Map(); let pinch = null, lastTap = 0;
+sc.addEventListener('pointerdown', e => {
+  sc.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (pts.size === 1) {
+    const now = performance.now();
+    if (now - lastTap < 300) zoomAt(2, e.offsetX, e.offsetY);
+    lastTap = now;
+  }
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+  $('s-hint').hidden = true;
+});
+sc.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const p = pts.get(e.pointerId), nx = e.offsetX, ny = e.offsetY;
+  if (pts.size === 1) { ox += nx - p.x; oy += ny - p.y; drawSheet(); }
+  pts.set(e.pointerId, { x: nx, y: ny });
+  if (pts.size === 2 && pinch) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d;
+  }
+});
+const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+sc.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
+$('s-close').onclick = () => { $('sheet').hidden = true; bmp = null; };
+$('s-prev').onclick = () => openSheet(cur - 1);
+$('s-next').onclick = () => openSheet(cur + 1);
+$('s-fit').onclick = fit;
+addEventListener('keydown', e => {
+  if (!$('sheet').hidden) {
+    if (e.key === 'Escape') $('s-close').onclick();
+    if (e.key === 'ArrowLeft') openSheet(cur - 1);
+    if (e.key === 'ArrowRight') openSheet(cur + 1);
+  }
+  if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(e.key.toLowerCase())) e.preventDefault();
+});
+
+// View only: no context menu, dragging or saving from the page
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('dragstart', e => e.preventDefault());
+renderer.setAnimationLoop(() => { controls.update(); composer.render(); });
+</script>
+</body>
+</html>
